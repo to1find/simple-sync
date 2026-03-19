@@ -143,7 +143,7 @@ fn clear_sync_dir(sync_dir: &PathBuf) -> Result<()> {
     Ok(())
 }
 
-pub fn form_sync(root_dir: &str, key: &[u8]) ->  Result<()> {
+pub fn form_sync(root_dir: &str, key: &[u8], tag: &str) ->  Result<()> {
     let root_path = Path::new(root_dir);
 
     // If the root directory doesn't exist, create it (mainly for testing convenience)
@@ -152,7 +152,7 @@ pub fn form_sync(root_dir: &str, key: &[u8]) ->  Result<()> {
         return Ok(());
     }
 
-    let sync_dir = root_path.join(".sync");
+    let sync_dir = root_path.join((format!(".{}{}",tag,"sync")));
     clear_sync_dir(&sync_dir);
     let data_dir = sync_dir.join("data");
 
@@ -206,7 +206,7 @@ pub fn form_sync(root_dir: &str, key: &[u8]) ->  Result<()> {
     Ok(())
 }
 
-pub fn backup_all (root_dir: &str, key: &[u8])-> Result<()> {
+pub fn backup_all (root_dir: &str, key: &[u8], tag: &str)-> Result<()> {
     let mut num1: usize = 0;
     let mut num2: usize = 0;
 
@@ -218,7 +218,7 @@ pub fn backup_all (root_dir: &str, key: &[u8])-> Result<()> {
         io::Error::new(io::ErrorKind::NotFound, format!("Root directory not found: {}", e))
     })?;
 
-    let sync_dir = root_path.join(".sync");
+    let sync_dir = root_path.join(format!(".{}{}",tag,"sync"));
     let data_dir = sync_dir.join("data");
 
     // 检查 .sync 目录是否存在
@@ -235,11 +235,11 @@ pub fn backup_all (root_dir: &str, key: &[u8])-> Result<()> {
     let metadata_path = data_dir.join("metadata.bin");
     let bytes = fs::read(metadata_path)?;                 
     // 读取文件字节
-    let obfuscated_map: HashMap<String, FileInfo> = bincode::deserialize(&bytes)
+    let mut obfuscated_map: HashMap<String, FileInfo> = bincode::deserialize(&bytes)
         .map_err(|e| Error::new(ErrorKind::Other, e))?;
 
     // get current information 
-    let mut current_file_info: HashMap<String,FileInfo> = get_file_info(root_path, &sync_dir)?;
+    let current_file_info: HashMap<String,FileInfo> = get_file_info(root_path, &sync_dir)?;
     // Second pass: get real path from obfuscated_map
     
     // 遍历当前目录，将多余文件添加到/.sync
@@ -270,11 +270,15 @@ pub fn backup_all (root_dir: &str, key: &[u8])-> Result<()> {
             io::copy(&mut src_file, &mut encoder)?;
             encoder.finish()?;
 
+            // 在元数据中添加相关数据
+            obfuscated_map.insert(obf_rel_path_str,info.clone());
+
             num1 += 1;
             }
     }
 
     // 遍历/.sync目录，将多余文件删除
+    let mut keys_to_remove: Vec<String> = Vec::new();
     for (obf_rel_path, info) in &obfuscated_map {
         let obf_rel_path = Path::new(&obf_rel_path);
         let obf_rel_path_str = obf_rel_path.to_string_lossy().replace("\\", "/");
@@ -284,24 +288,31 @@ pub fn backup_all (root_dir: &str, key: &[u8])-> Result<()> {
 
         // 如果现有目录中不存在对应的文件，则将其从.sync中删除
         if !current_file_info.contains_key(&rel_path_str) {
-            let dst_path = root_path.join(obf_rel_path);
-            println!("正在删除{}", rel_path_str);
+            let dst_path = sync_dir.join(obf_rel_path);
+            println!("正在删除{:?}", dst_path);
             remove_file(dst_path)?;
-            num2 += 2;
+            keys_to_remove.push(obf_rel_path_str);
+            num2 += 1;
         }
-
-        
 
     }   
 
-    // println!("1");
-    
+    // 修改元数据
+    for key in keys_to_remove {
+        obfuscated_map.remove(&key);
+    }
+    // Save metadata
+    let metadata_path = data_dir.join("metadata.bin");
+    let metadata_bytes = bincode::serialize(&obfuscated_map).map_err(|e| {
+        io::Error::new(io::ErrorKind::Other, format!("Failed to serialize metadata: {}", e))
+    })?;
+    fs::write(metadata_path, metadata_bytes)?;    
     println!("成功备份{}份文件",num1);
     println!("删除{}份不一致文件", num2);
     Ok(())    
 }
 
-pub fn update_all(root_dir: &str, key: &[u8]) -> Result<()> {
+pub fn update_all(root_dir: &str, key: &[u8], tag: &str) -> Result<()> {
 
     let mut num: u64= 0;
 
@@ -313,7 +324,7 @@ pub fn update_all(root_dir: &str, key: &[u8]) -> Result<()> {
         io::Error::new(io::ErrorKind::NotFound, format!("Root directory not found: {}", e))
     })?;
 
-    let sync_dir = root_path.join(".sync");
+    let sync_dir = root_path.join(format!(".{}{}",tag,"sync"));
     let data_dir = sync_dir.join("data");
 
     // 检查 .sync 目录是否存在

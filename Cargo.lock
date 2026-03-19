@@ -233,6 +233,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "obsync"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64",
+ "bincode",
+ "clap",
+ "flate2",
+ "hex",
+ "serde",
+ "sha2",
+ "walkdir",
+]
+
+[[package]]
 name = "once_cell_polyfill"
 version = "1.70.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -327,21 +342,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
-]
-
-[[package]]
-name = "sync"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "base64",
- "bincode",
- "clap",
- "flate2",
- "hex",
- "serde",
- "sha2",
- "walkdir",
 ]
 
 [[package]]
