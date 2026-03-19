@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Wasm Example</title>
+</head>
+<body>
+    <script type="module">
+        import init, { getKey, formSync, updateAll } from './pkg/sync.js';
+
+        async function run() {
+            // 必须等待 Wasm 初始化完成
+            await init();
+
+            // 调用 Rust 函数
+            const key = getKey("my_password");
+            console.log("Key:", key);
+            // formSync("./dir", key);
+            // updateAll("./dir", key);
+        }
+
+        run().catch(console.error);
+    </script>
+</body>
+</html>
